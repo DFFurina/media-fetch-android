@@ -74,7 +74,7 @@ class MainActivity : AppCompatActivity() {
     fun pickFolder(onPicked: (() -> Unit)? = null) {
         onFolderPicked = onPicked
         try {
-            folderPicker.launch(null)
+            folderPicker.launch(null as android.net.Uri?)
         } catch (e: Throwable) {
             Toast.makeText(this, "无法打开目录选择器：${e.message}", Toast.LENGTH_SHORT).show()
         }

@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -15,6 +17,8 @@ import com.codetea.mediafetch.core.Downloader
 
 /** 前台服务：把下载进度同步到通知栏 */
 class DownloadService : LifecycleService() {
+
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
         super.onCreate()
@@ -31,6 +35,7 @@ class DownloadService : LifecycleService() {
 
     override fun onDestroy() {
         Downloader.onChanged = null
+        handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
@@ -38,6 +43,12 @@ class DownloadService : LifecycleService() {
     private fun refresh() {
         val list = Downloader.tasks.value.orEmpty()
         if (list.isEmpty()) {
+            // LiveData 是 postValue 推的，刚入队时可能还没到，稍后再看一次
+            if (Downloader.activeCount() > 0) {
+                handler.removeCallbacksAndMessages(null)
+                handler.postDelayed({ refresh() }, 300)
+                return
+            }
             stopSelf()
             return
         }

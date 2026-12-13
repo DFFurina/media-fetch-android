@@ -68,7 +68,21 @@ internal object BiliApi {
 
     /** 带统一请求头 GET，返回 JSON 根对象 */
     internal suspend fun json(url: String, referer: String? = null): JSONObject =
-        JSONObject(raw(url, referer))
+        parseJson(raw(url, referer))
+
+    /**
+     * 只接受 JSON 响应：B 站风控会直接返回 412 HTML，
+     * 此时 JSONObject() 会抛无法理解的异常，这里统一转成可读错误。
+     */
+    internal fun parseJson(body: String): JSONObject {
+        val t = body.trimStart()
+        if (t.isEmpty()) throw IllegalStateException("B站响应为空")
+        if (!t.startsWith("{")) {
+            Logs.e("B站响应非 JSON: ${brief(body, 160)}")
+            throw IllegalStateException("B站风控拦截(-412)，请稍后重试或先扫码登录")
+        }
+        return JSONObject(t)
+    }
 
     internal suspend fun nav(): JSONObject = json(navUrl)
 

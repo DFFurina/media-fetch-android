@@ -176,7 +176,12 @@ object LoginDialog {
                     renderQr(binding, start.content, tip)
                 }
                 is QrPoll.Done -> {
-                    tip("登录成功")
+                    val nick = try {
+                        withContext(Dispatchers.IO) { flow.afterSuccess() }
+                    } catch (_: Throwable) {
+                        poll.nickname
+                    }
+                    tip(if (nick.isNullOrBlank()) "登录成功" else "登录成功：$nick")
                     refreshStatus(binding, source)
                     return
                 }

@@ -17,3 +17,6 @@ release.properties
 docs/*
 !docs/api-notes.md
 !docs/api-verify*.md
+
+.check/
+

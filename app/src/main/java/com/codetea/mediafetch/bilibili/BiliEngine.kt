@@ -64,48 +64,40 @@ object BiliEngine : SourceEngine {
         BiliApi.ensureBuvid()
 
         val pg = if (page < 1) 1 else page
-        var lastSummary = ""
+        val enc = BiliApi.urlEncode(kw)
+        val plain = "$SEARCH_PLAIN?search_type=video&keyword=$enc&page=$pg&page_size=$pageSize"
 
-        // 1) WBI 签名路径
+        // 签名只是 best-effort：服务端当前不校验 w_rid，拿不到密钥就直接发未签名请求
+        var signed: String? = null
         try {
-            val key = BiliApi.mixinKey()
-            val query = BiliApi.encWbi(
+            signed = "$SEARCH_WBI?" + BiliApi.encWbi(
                 mapOf(
                     "search_type" to "video",
                     "keyword" to kw,
                     "page" to pg.toString(),
                     "page_size" to pageSize.toString(),
                 ),
-                key,
+                BiliApi.mixinKey(),
             )
-            val body = BiliApi.raw("$SEARCH_WBI?$query")
-            val o = JSONObject(body)
-            if (BiliApi.codeOf(o) == 0) {
-                return mapResults(o)
-            }
-            lastSummary = "wbi code=${BiliApi.codeOf(o)} ${BiliApi.messageOf(o)}"
-            Logs.e("B站搜索(WBI)失败: $lastSummary | ${BiliApi.brief(body)}")
         } catch (e: Throwable) {
-            lastSummary = "wbi ${e.message}"
-            Logs.e("B站搜索(WBI)异常: ${e.message}")
+            Logs.w("WBI 签名不可用，改用未签名搜索: ${e.message}")
         }
 
-        // 2) 无签名降级
-        try {
-            val plain = "$SEARCH_PLAIN?search_type=video&keyword=${BiliApi.urlEncode(kw)}&page=$pg&page_size=$pageSize"
-            val body = BiliApi.raw(plain)
-            val o = JSONObject(body)
-            if (BiliApi.codeOf(o) == 0) {
-                return mapResults(o)
+        var last = ""
+        for (url in listOfNotNull(signed, plain)) {
+            try {
+                val body = BiliApi.raw(url)
+                val o = BiliApi.parseJson(body)
+                val code = BiliApi.codeOf(o)
+                if (code == 0) return mapResults(o)
+                last = "code=$code ${BiliApi.messageOf(o)}"
+                Logs.e("B站搜索失败: $last | ${BiliApi.brief(body)}")
+            } catch (e: Throwable) {
+                last = e.message.orEmpty()
+                Logs.e("B站搜索异常: $last")
             }
-            lastSummary = "plain code=${BiliApi.codeOf(o)} ${BiliApi.messageOf(o)}"
-            Logs.e("B站搜索(降级)失败: $lastSummary | ${BiliApi.brief(body)}")
-        } catch (e: Throwable) {
-            lastSummary = "plain ${e.message}"
-            Logs.e("B站搜索(降级)异常: ${e.message}")
         }
-
-        throw IOException("B站搜索失败($lastSummary)，请先在 B站页登录或稍后重试")
+        throw IOException("B站搜索失败($last)，请稍后重试或先在登录页扫码")
     }
 
     private fun mapResults(o: JSONObject): List<MediaItem> {
@@ -175,6 +167,7 @@ object BiliEngine : SourceEngine {
 
         val realQn = durl.optInt("quality", want)
         val format = durl.optString("format").ifBlank { "mp4" }
+        if (realQn != want) Logs.w("实际清晰度 ${qnLabel(realQn)}（请求 ${qnLabel(want)} 未开放）")
         val headers = BiliApi.videoHeaders(bv)
         val base = item.baseName()
         val single = arr.length() == 1
@@ -260,7 +253,7 @@ object BiliEngine : SourceEngine {
             append("&high_quality=1")
         }
         val body = BiliApi.raw(url, "https://www.bilibili.com/video/$bvid")
-        return JSONObject(body)
+        return BiliApi.parseJson(body)
     }
 
     private fun intList(arr: JSONArray?): List<Int> {
