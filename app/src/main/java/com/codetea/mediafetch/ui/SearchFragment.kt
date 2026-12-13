@@ -213,10 +213,8 @@ abstract class SearchFragment : Fragment() {
         emptyList()
     }
 
-    private fun highestQuality(): String? {
-        qualityOptions().firstOrNull()?.second?.let { return it }
-        return engine?.defaultQuality
-    }
+    private fun highestQuality(): String? =
+        engine?.defaultQuality ?: qualityOptions().lastOrNull()?.second
 
     private fun copyText(text: String) {
         val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return

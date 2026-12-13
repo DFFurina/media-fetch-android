@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.Headers
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -61,7 +62,7 @@ object Http {
     ): String = withContext(Dispatchers.IO) {
         val rb = Request.Builder().url(url).headers(headersOf(headers))
         when {
-            json != null -> rb.method(method, json.toRequestBody(okhttp3.MediaType.Companion.toMediaTypeOrNull("application/json")))
+            json != null -> rb.method(method, json.toRequestBody("application/json".toMediaTypeOrNull()))
             form != null -> {
                 val fb = FormBody.Builder()
                 form.forEach { (k, v) -> fb.add(k, v) }

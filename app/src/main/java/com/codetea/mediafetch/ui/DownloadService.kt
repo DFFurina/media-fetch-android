@@ -73,7 +73,7 @@ class DownloadService : LifecycleService() {
         }
     }
 
-    private fun buildNotification(title: String, text: String, ongoing: Boolean): android.app.Notification {
+    private fun buildNotification(title: String, text: String, ongoing: Boolean = true): android.app.Notification {
         val intent = Intent(this, MainActivity::class.java)
         val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, App.CHANNEL_ID)

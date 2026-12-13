@@ -112,15 +112,20 @@ internal object BiliApi {
         return if (seen) total * 1000L else 0L
     }
 
-    /** 保留 a-z A-Z 0-9 - _ . ~，其余百分号编码（与 B 站 urlencode 一致） */
+    /**
+     * 与 Python urlencode（quote_plus）一致的 query 编码：
+     * 保留 a-zA-Z0-9_.-~，空格转 +，其余百分号编码。
+     * 签名必须与拼出的 query 完全一致，所以这里不能换成别的实现。
+     */
     internal fun percentEncode(value: String): String {
         val sb = StringBuilder()
         for (b in value.toByteArray(Charsets.UTF_8)) {
             val c = (b.toInt() and 0xFF).toChar()
-            if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '-' || c == '_' || c == '.' || c == '~') {
-                sb.append(c)
-            } else {
-                sb.append('%').append(String.format(Locale.US, "%02X", b.toInt() and 0xFF))
+            when {
+                c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '-' || c == '_' || c == '.' || c == '~' ->
+                    sb.append(c)
+                c == ' ' -> sb.append('+')
+                else -> sb.append('%').append(String.format(Locale.US, "%02X", b.toInt() and 0xFF))
             }
         }
         return sb.toString()

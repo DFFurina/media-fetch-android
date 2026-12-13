@@ -49,9 +49,10 @@ object NeLogin : QrLoginFlow, PhoneLoginFlow {
 
     // ---------- 手机号 ----------
 
+    /** 参数名两套都带：官方文档写 cell，桌面端脚本用的是 cellphone */
     override suspend fun sendSms(phone: String, countryCode: String): String? = send(
         "/api/sms/captcha/sent",
-        mapOf("cell" to phone, "ctcode" to countryCode),
+        mapOf("cell" to phone, "cellphone" to phone, "ctcode" to countryCode),
         "发送验证码",
     )
 

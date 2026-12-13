@@ -58,7 +58,7 @@ class SafSink(private val ctx: Context, tree: Uri) : Sink {
 
     private fun split(rel: String): Pair<String, String> {
         val idx = rel.lastIndexOf('/')
-        return if (idx < 0) "" else rel.substring(0, idx) to rel.substring(idx + 1)
+        return if (idx < 0) "" to rel else rel.substring(0, idx) to rel.substring(idx + 1)
     }
 
     override fun exists(rel: String): Boolean {

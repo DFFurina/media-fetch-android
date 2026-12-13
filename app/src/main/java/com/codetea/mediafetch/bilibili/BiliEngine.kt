@@ -149,14 +149,14 @@ object BiliEngine : SourceEngine {
         val bv = item.id
         if (bv.isBlank()) throw IOException("B站条目缺少 BV 号")
 
-        val cid = if (item.cid > 0) item.cid else fetchCid(bv)
+        val cid = if (item.cid > 0) item.cid else fetchCid(bv, item.page)
         if (cid <= 0) throw IOException("取 cid 失败($bv)，视频可能已失效")
 
         val want = quality.toIntOrNull() ?: defaultQuality.toInt()
         var durl = fetchDurl(bv, cid, want)
 
         if (durl.optJSONArray("durl") == null || durl.optJSONArray("durl")!!.length() == 0) {
-            Logs.w("playurl(html5/fnval=1) 无 durl，降级 pc/fnval=0")
+            Logs.w("playurl(html5/fnval=1) 无 durl，降级 pc/fnval=1")
             durl = fetchDurlPc(bv, cid, 64)
         }
 
@@ -192,13 +192,22 @@ object BiliEngine : SourceEngine {
         return out
     }
 
-    private suspend fun fetchCid(bvid: String): Long {
+    /** 取 cid：多 P 视频用 data.pages[page-1].cid，单 P 用 data.cid */
+    private suspend fun fetchCid(bvid: String, page: Int): Long {
         val o = BiliApi.json("$VIEW?bvid=${BiliApi.urlEncode(bvid)}")
         if (BiliApi.codeOf(o) != 0) {
             Logs.e("取 cid 失败: ${BiliApi.messageOf(o)}")
             return 0L
         }
-        return BiliApi.dataOf(o)?.optLong("cid", 0L) ?: 0L
+        val data = BiliApi.dataOf(o) ?: return 0L
+        val pages = data.optJSONArray("pages")
+        if (pages != null && pages.length() > 0) {
+            val idx = (if (page < 1) 1 else page) - 1
+            val pick = pages.optJSONObject(idx) ?: pages.optJSONObject(0)
+            val c = pick?.optLong("cid", 0L) ?: 0L
+            if (c > 0) return c
+        }
+        return data.optLong("cid", 0L)
     }
 
     /** 主路径：html5 + fnval=1 单文件 mp4；qn 不被接受时自动就近降级重试 */
@@ -223,9 +232,9 @@ object BiliEngine : SourceEngine {
         return data
     }
 
-    /** 降级：pc + fnval=0（仅 durl） */
+    /** 降级：platform=pc + fnval=1，仍是单文件 durl */
     private suspend fun fetchDurlPc(bvid: String, cid: Long, qn: Int): JSONObject {
-        val o = playurl(bvid, cid, qn, fnval = 0, platform = "pc", fourk = false)
+        val o = playurl(bvid, cid, qn, fnval = 1, platform = "pc", fourk = true)
         if (BiliApi.codeOf(o) != 0) {
             Logs.e("playurl(pc) 失败: code=${BiliApi.codeOf(o)} ${BiliApi.messageOf(o)}")
             return JSONObject()
