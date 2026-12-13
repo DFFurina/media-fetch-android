@@ -108,6 +108,18 @@ class SplWriterTest {
         assertFalse(out.contains("\r"))
     }
 
+    /** 输出必须能被 SplParser 按规范读回（自洽性） */
+    @Test
+    fun outputIsValidSpl() {
+        val inline = SplParser.parse(SplWriter.merge("[ti:歌名]\n[00:01.000]原文\n[00:02.000]第二句\n", "[00:01.000]译1\n[00:02.000]译2\n"))
+        assertEquals(listOf("原文", "第二句"), inline.map { it.text })
+        assertEquals(listOf("译1"), inline[0].translation)
+        assertEquals(listOf("译2"), inline[1].translation)
+        val pair = SplParser.parse(SplWriter.merge("[00:01.000]原文\n", "[00:01.000]译1\n", SplWriter.MODE_PAIR))
+        assertEquals(listOf("原文"), pair.map { it.text })
+        assertEquals(listOf("译1"), pair[0].translation)
+    }
+
     /** 公开签名里不出现 android 类型 */
     @Test
     fun noAndroidTypesInSignature() {

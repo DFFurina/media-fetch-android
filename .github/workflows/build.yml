@@ -66,11 +66,24 @@ jobs:
             echo "SIGN_KEY_PASSWORD=android"
           } >> "$GITHUB_ENV"
 
+      # maven central / plugins.gradle.org 会间歇性对 runner 返回 429，失败就等一会重试
       - name: Unit tests
-        run: gradle --no-daemon --stacktrace testDebugUnitTest
+        run: |
+          for i in 1 2 3; do
+            gradle --no-daemon --stacktrace testDebugUnitTest && exit 0
+            echo "::warning::testDebugUnitTest 第 $i 次失败，30s 后重试"
+            sleep 30
+          done
+          exit 1
 
       - name: Assemble release APK
-        run: gradle --no-daemon --stacktrace assembleRelease
+        run: |
+          for i in 1 2 3; do
+            gradle --no-daemon --stacktrace assembleRelease && exit 0
+            echo "::warning::assembleRelease 第 $i 次失败，30s 后重试"
+            sleep 30
+          done
+          exit 1
 
       - name: Collect outputs
         run: |
